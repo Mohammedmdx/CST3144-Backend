@@ -1,13 +1,17 @@
 const express = require("express");
 const app = express();
 const path = require("path");
+const cors = require("cors");
 
-app.use("/images", express.static(path.join(__dirname, "Images")));
 // Logs incoming requests
 app.use(function (request, response, next) {
     console.log(request.method + " " + request.url);
     next();
 });
+
+app.use(cors());
+app.use(express.json());
+app.use("/images", express.static(path.join(__dirname, "Images")));
 // Lesson data
 const lessons = [
     {
@@ -16,7 +20,7 @@ const lessons = [
         location: "Hendon",
         price: 20,
         availability: 5,
-        image: "Images/computerScience.jpg",
+        image: "http://localhost:3000/images/computerScience.jpg",
         alt: "Computer Science lesson"
     },
     {
@@ -25,7 +29,7 @@ const lessons = [
         location: "Wembley",
         price: 15,
         availability: 5,
-        image: "Images/maths.jpg",
+        image: "http://localhost:3000/images/maths.jpg",
         alt: "Maths lesson"
     },
     {
@@ -34,7 +38,7 @@ const lessons = [
         location: "Camden",
         price: 18,
         availability: 5,
-        image: "Images/art.jpg",
+        image: "http://localhost:3000/images/art.jpg",
         alt: "Art lesson"
     }
 ];
@@ -43,7 +47,19 @@ const lessons = [
 app.get("/lessons", function (request, response) {
     response.json(lessons);
 });
+// Receives customer orders
+app.post("/orders", function (request, response) {
+    const order = request.body;
+    console.log("Order received:", order);
 
+    response.status(201).json({
+        message: "Order received successfully"
+    });
+});
+// Handles missing images and invalid routes
+app.use(function (request, response) {
+    response.status(404).send("File or resource not found");
+});
 // Starts the server on port 3000
 app.listen(3000, function () {
     console.log("Server running on port 3000");
