@@ -1,9 +1,17 @@
 const express = require("express");
 const path = require("path");
 const cors = require("cors");
-
+require("dotenv").config({ path: "config.env" });
+const { MongoClient, ObjectId } = require("mongodb");
 const app = express();
+// MongoDB connection
+const uri = process.env.MONGODB_PREFIX +
+    encodeURIComponent(process.env.MONGODB_USERNAME) + ":" +
+    encodeURIComponent(process.env.MONGODB_PASSWORD) + "@" +
+    process.env.MONGODB_URL;
 
+const client = new MongoClient(uri);
+const db = client.db("AfterSchoolClub");
 // Logs incoming requests
 app.use(function (request, response, next) {
     console.log(request.method + " " + request.url);
@@ -110,22 +118,58 @@ const lessons = [
     }
 ];
 
-// Returns all lessons
-app.get("/lessons", function (request, response) {
-    response.json(lessons);
+// Returns all lessonsapp.get("/lessons"
+app.get("/lessons", async function (request, response) {
+    try {
+        const results = await db.collection("Lessons").find({}).toArray();
+        response.json(results);
+    } catch (error) {
+        response.status(500).json({ message: "Error retrieving lessons" });
+    }
 });
 
 // Receives customer orders
-app.post("/orders", function (request, response) {
-    const order = request.body;
+app.post("/orders", async function (request, response) {
+    try {
+        const order = request.body;
 
-    console.log("Order received:", order);
+        const result = await db.collection("Orders").insertOne(order);
 
-    response.status(201).json({
-        message: "Order received successfully"
-    });
+        console.log("Order saved to MongoDB!");
+
+        response.status(201).json({
+            message: "Order received successfully",
+            orderId: result.insertedId
+        });
+    } catch (error) {
+        response.status(500).json({
+            message: "Error saving order"
+        });
+    }
 });
+// Updates a lesson in MongoDB
+app.put("/lessons/:_id", async function (request, response) {
+    try {
+        const result = await db.collection("Lessons").updateOne(
+            { _id: new ObjectId(request.params._id) },
+            { $set: request.body }
+        );
 
+        if (result.matchedCount === 0) {
+            return response.status(404).json({
+                message: "Lesson not found"
+            });
+        }
+
+        response.json({
+            message: "Lesson updated successfully"
+        });
+    } catch (error) {
+        response.status(500).json({
+            message: "Error updating lesson"
+        });
+    }
+});
 // Handles missing images and unknown routes
 app.use(function (request, response) {
     response.status(404).json({
@@ -139,3 +183,26 @@ const port = process.env.PORT || 3000;
 app.listen(port, function () {
     console.log("Server running on port " + port);
 });
+
+// Transfers existing lessons into MongoDB
+async function seedLessons() {
+    try {
+        await client.connect();
+
+        const collection = db.collection("Lessons");
+
+        for (const lesson of lessons) {
+            await collection.updateOne(
+                { id: lesson.id },
+                { $setOnInsert: lesson },
+                { upsert: true }
+            );
+        }
+
+        console.log("Lessons saved to MongoDB!");
+    } catch (error) {
+        console.log("Database error:", error.message);
+    }
+}
+
+seedLessons();
