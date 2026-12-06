@@ -132,7 +132,19 @@ app.get("/lessons", async function (request, response) {
 app.post("/orders", async function (request, response) {
     try {
         const order = request.body;
-
+if (
+    !order ||
+    typeof order.name !== "string" ||
+    !order.name.trim() ||
+    typeof order.phone !== "string" ||
+    !order.phone.trim() ||
+    !Array.isArray(order.lessonIds) ||
+    order.lessonIds.length === 0
+) {
+    return response.status(400).json({
+        message: "Enter a name and phone number and select at least one lesson."
+    });
+}
         const result = await db.collection("Orders").insertOne(order);
 
         console.log("Order saved to MongoDB!");
